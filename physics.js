@@ -12,6 +12,8 @@ export class PhysicsWorld {
         this.relaxationFactor = 1.0;
         this.collisionDetector = new CollisionDetector();
         this.running = true;
+        this.minIterations = 5;
+        this.convergenceTolerance = 1e-4;
     }
 
     addObject(object) {
@@ -39,33 +41,44 @@ export class PhysicsWorld {
             body.applyGravity(this.gravity);
         }
 
-        // Step 2: Semi-implicit Euler integration
+        // Step 2: Explicit velocity integration from forces
         for (const body of this.objects) {
             for (const vertex of body.vertices) {
-                vertex.integrateVelocity(this.deltaTime);
-                vertex.integratePosition(this.deltaTime);
+                if (!vertex.isStatic()) {
+                    vertex.integrateVelocity(this.deltaTime);
+                }
                 vertex.resetForces();
             }
         }
 
-        // Step 3: Broad and narrow phase collision detection
+        // Step 3: Position prediction (but don't commit yet - save previous position)
+        for (const body of this.objects) {
+            for (const vertex of body.vertices) {
+                if (!vertex.isStatic()) {
+                    vertex.prevPosition.copy(vertex.position);
+                    vertex.position.add(Vector3.multiply(vertex.velocity, this.deltaTime));
+                }
+            }
+        }
+
+        // Step 4: Collision detection on predicted positions
         const contactConstraints = this.collisionDetector.detectCollisions(this.objects);
 
-        // Step 4: Gather all constraints (body + contact)
+        // Step 5: Gather all constraints (body + contact)
         const allConstraints = [];
         for (const body of this.objects) {
             allConstraints.push(...body.constraints);
         }
         allConstraints.push(...contactConstraints);
 
-        // Step 5: AVBD Solver - Vertex Block Descent with augmented Lagrangian
+        // Step 6: AVBD Solver - Vertex Block Descent with augmented Lagrangian
         let maxResidual = Infinity;
         let iteration = 0;
         
         while (iteration < this.iterations) {
             maxResidual = 0;
             
-            // Project each constraint with penalty parameter and relaxation
+            // Project each constraint
             for (const constraint of allConstraints) {
                 const residual = constraint.project(
                     this.penaltyParameter,
@@ -77,18 +90,19 @@ export class PhysicsWorld {
             iteration++;
             
             // Early convergence termination
-            if (maxResidual < 1e-4 && iteration >= 5) {
+            if (maxResidual < this.convergenceTolerance && iteration >= this.minIterations) {
                 break;
             }
         }
 
-        // Step 6: Update velocities from position changes (implicit velocity update)
+        // Step 7: Update velocities from position changes (implicit velocity update)
         for (const body of this.objects) {
             for (const vertex of body.vertices) {
                 if (!vertex.isStatic()) {
-                    // Compute velocity from position difference
-                    vertex.velocity = Vector3.sub(vertex.position, vertex.prevPosition);
-                    vertex.velocity.divide(this.deltaTime);
+                    // Derive velocity from position difference
+                    const positionDelta = Vector3.sub(vertex.position, vertex.prevPosition);
+                    vertex.velocity = Vector3.multiply(positionDelta, 1.0 / this.deltaTime);
+                    
                     // Apply velocity damping
                     vertex.velocity.multiply(1 - this.damping);
                 }
@@ -96,7 +110,7 @@ export class PhysicsWorld {
             body.updateVertices();
         }
 
-        // Step 7: Apply friction impulses at contact points
+        // Step 8: Apply friction impulses at contact points
         for (const contact of contactConstraints) {
             contact.applyFriction(this.deltaTime);
         }

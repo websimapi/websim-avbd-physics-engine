@@ -134,6 +134,8 @@ export class Vertex {
     integratePosition(deltaTime) {
         if (this.invMass === 0) return;
         
+        // Note: Position integration is now handled in PhysicsWorld.step()
+        // This method is kept for compatibility but may not be used
         this.prevPosition.copy(this.position);
         this.position.add(Vector3.multiply(this.velocity, deltaTime));
     }
@@ -146,4 +148,3 @@ export class Vertex {
         return this.invMass === 0;
     }
 }
-

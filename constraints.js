@@ -6,6 +6,7 @@ export class Constraint {
         this.compliance = stiffness === Infinity ? 0 : 1.0 / stiffness;
         this.lagrangeMultiplier = 0;
         this.enabled = true;
+        this.maxLambda = 1e8;
     }
 
     computeC() {
@@ -22,15 +23,6 @@ export class Constraint {
         const C = this.computeC();
         const gradients = this.computeGradient();
 
-        // Update Lagrange multiplier for AVBD augmented formulation
-        if (this.stiffness === Infinity || this.compliance === 0) {
-            // For hard constraints, accumulate the Lagrange multiplier
-            this.lagrangeMultiplier += penaltyParameter * C;
-            // Clamp multiplier for numerical stability
-            const maxLambda = 1e8;
-            this.lagrangeMultiplier = Math.max(-maxLambda, Math.min(maxLambda, this.lagrangeMultiplier));
-        }
-
         // Compute denominator with compliance and mass terms
         let denominator = this.compliance;
         for (let i = 0; i < gradients.length; i++) {
@@ -42,8 +34,15 @@ export class Constraint {
 
         if (denominator < epsilon) return Math.abs(C);
 
+        // AVBD: Update Lagrange multiplier ONLY for hard constraints (infinite stiffness)
+        if (this.compliance === 0) {
+            this.lagrangeMultiplier += penaltyParameter * C;
+            // Clamp multiplier for numerical stability
+            this.lagrangeMultiplier = Math.max(-this.maxLambda, Math.min(this.maxLambda, this.lagrangeMultiplier));
+        }
+
         // AVBD: Compute augmented constraint value
-        const augmentedC = C + (this.compliance > 0 ? this.lagrangeMultiplier / penaltyParameter : 0);
+        const augmentedC = C + (this.compliance === 0 ? this.lagrangeMultiplier / penaltyParameter : 0);
         
         // Compute position correction magnitude
         const lambda = -relaxationFactor * augmentedC / denominator;
