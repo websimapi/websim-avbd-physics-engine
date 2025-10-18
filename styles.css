@@ -31,6 +31,7 @@ body {
     right: 0;
     pointer-events: none;
     padding: 20px;
+    z-index: 10;
 }
 
 #controls {
@@ -131,17 +132,65 @@ body {
 
 @media (max-width: 768px) {
     #ui {
-        padding: 10px;
+        padding: 8px;
     }
     
     #controls {
         max-width: 100%;
         font-size: 12px;
+        padding: 12px;
+    }
+    
+    #controls h2 {
+        font-size: 16px;
+        margin-bottom: 10px;
+    }
+    
+    .control-group {
+        margin-bottom: 10px;
+    }
+    
+    .control-group label {
+        font-size: 11px;
+    }
+    
+    .control-group button {
+        padding: 8px;
+        font-size: 12px;
+    }
+    
+    #stats {
+        margin-top: 10px;
+        padding-top: 10px;
+        font-size: 11px;
     }
     
     #instructions {
-        bottom: 10px;
-        padding: 10px 15px;
+        bottom: 8px;
+        padding: 8px 12px;
+        font-size: 11px;
+    }
+    
+    #instructions p {
+        font-size: 11px;
     }
 }
 
+@media (max-width: 480px) {
+    #controls {
+        padding: 10px;
+    }
+    
+    #controls h2 {
+        font-size: 14px;
+    }
+    
+    .control-group button {
+        width: 100%;
+        margin-bottom: 5px;
+    }
+    
+    #resetBtn {
+        margin-right: 0;
+    }
+}

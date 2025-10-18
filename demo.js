@@ -75,17 +75,35 @@ class Demo {
         this.mouse = { x: 0, y: 0, down: false };
         this.targetRotation = { x: 0, y: 0 };
         this.currentRotation = { x: 0.3, y: 0 };
+        this.lastTouch = null;
 
         this.canvas.addEventListener('mousedown', () => this.mouse.down = true);
         this.canvas.addEventListener('mouseup', () => this.mouse.down = false);
         this.canvas.addEventListener('mousemove', (e) => this.onMouseMove(e));
+        
         this.canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
             this.mouse.down = true;
+            this.lastTouch = null;
+        }, { passive: false });
+        
+        this.canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            this.mouse.down = false;
+            this.lastTouch = null;
+        }, { passive: false });
+        
+        this.canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
             this.onTouchMove(e);
-        });
-        this.canvas.addEventListener('touchend', () => this.mouse.down = false);
-        this.canvas.addEventListener('touchmove', (e) => this.onTouchMove(e));
+        }, { passive: false });
+        
         this.canvas.addEventListener('click', (e) => this.onCanvasClick(e));
+        this.canvas.addEventListener('touchend', (e) => {
+            if (e.changedTouches.length > 0) {
+                this.onTouchEnd(e);
+            }
+        }, { passive: false });
 
         window.addEventListener('resize', () => this.onResize());
     }
@@ -360,12 +378,35 @@ class Demo {
             if (this.lastTouch) {
                 const dx = touch.clientX - this.lastTouch.x;
                 const dy = touch.clientY - this.lastTouch.y;
-                this.targetRotation.y += dx * 0.01;
-                this.targetRotation.x += dy * 0.01;
+                this.targetRotation.y += dx * 0.005;
+                this.targetRotation.x += dy * 0.005;
                 this.targetRotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, this.targetRotation.x));
             }
             this.lastTouch = { x: touch.clientX, y: touch.clientY };
         }
+    }
+
+    onTouchEnd(e) {
+        // Spawn box on tap (if no drag occurred)
+        const touch = e.changedTouches[0];
+        const rect = this.canvas.getBoundingClientRect();
+        const x = ((touch.clientX - rect.left) / rect.width) * 2 - 1;
+        const y = -((touch.clientY - rect.top) / rect.height) * 2 + 1;
+        
+        const raycaster = new THREE.Raycaster();
+        raycaster.setFromCamera(new THREE.Vector2(x, y), this.camera);
+        
+        const spawnPos = this.camera.position.clone().add(
+            raycaster.ray.direction.multiplyScalar(5)
+        );
+        
+        const body = RigidBody.createBox(
+            new Vector3(spawnPos.x, spawnPos.y, spawnPos.z),
+            new Vector3(0.5, 0.5, 0.5),
+            1.0
+        );
+        
+        this.addPhysicsBody(body, 0x4a9eff);
     }
 
     onCanvasClick(e) {
@@ -452,4 +493,3 @@ class Demo {
 
 // Initialize demo
 new Demo();
-

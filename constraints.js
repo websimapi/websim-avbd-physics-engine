@@ -22,15 +22,16 @@ export class Constraint {
         const C = this.computeC();
         const gradients = this.computeGradient();
 
-        // Update Lagrange multiplier for hard constraints
+        // Update Lagrange multiplier for AVBD augmented formulation
         if (this.stiffness === Infinity || this.compliance === 0) {
+            // For hard constraints, accumulate the Lagrange multiplier
             this.lagrangeMultiplier += penaltyParameter * C;
-            // Clamp multiplier for stability
+            // Clamp multiplier for numerical stability
             const maxLambda = 1e8;
             this.lagrangeMultiplier = Math.max(-maxLambda, Math.min(maxLambda, this.lagrangeMultiplier));
         }
 
-        // Compute denominator
+        // Compute denominator with compliance and mass terms
         let denominator = this.compliance;
         for (let i = 0; i < gradients.length; i++) {
             const { vertex, gradient } = gradients[i];
@@ -41,11 +42,13 @@ export class Constraint {
 
         if (denominator < epsilon) return Math.abs(C);
 
-        // Compute correction magnitude
-        const augmentedC = C + this.lagrangeMultiplier / penaltyParameter;
+        // AVBD: Compute augmented constraint value
+        const augmentedC = C + (this.compliance > 0 ? this.lagrangeMultiplier / penaltyParameter : 0);
+        
+        // Compute position correction magnitude
         const lambda = -relaxationFactor * augmentedC / denominator;
 
-        // Apply position corrections
+        // Apply position corrections to vertices
         for (let i = 0; i < gradients.length; i++) {
             const { vertex, gradient } = gradients[i];
             if (vertex.invMass > 0) {
@@ -195,4 +198,3 @@ export class VolumeConstraint extends Constraint {
         return gradients;
     }
 }
-
